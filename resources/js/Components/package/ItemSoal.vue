@@ -48,6 +48,14 @@ const keyText = computed(() => {
 
 <template>
     <div class="space-y-4">
+        <!-- Bacaan bersama: dipakai beberapa nomor, ditampilkan di atas soal -->
+        <section v-if="item.passage" class="rounded-xl border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-500/30 dark:bg-primary-500/10" aria-label="Bacaan">
+            <p class="mb-2 text-xs font-bold uppercase tracking-wide text-primary-700 dark:text-primary-300">Bacaan untuk nomor {{ item.passage.range }}</p>
+            <p class="min-w-0 overflow-x-auto whitespace-pre-line font-serif text-[1.0625rem] leading-relaxed text-ink">
+                <MathText :text="item.passage.body" :images="item.passage.image_map" :alt="`Gambar bacaan nomor ${item.passage.range}`" />
+            </p>
+        </section>
+
         <!-- Rumus dirender KaTeX dan gambar inline dari penanda; sisa teks polos (tanpa v-html) -->
         <p class="min-w-0 overflow-x-auto font-serif text-[1.0625rem] leading-relaxed text-ink">
             <MathText v-if="item.stem" :text="item.stem" :images="item.image_map" :alt="`Gambar soal nomor ${item.number}`" />

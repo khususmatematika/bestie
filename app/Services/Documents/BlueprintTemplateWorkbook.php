@@ -16,7 +16,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * Template kisi-kisi (.xlsx) sesuai format yang dibaca BESTIE. Lembar pertama "Kisi-kisi" (judul kolom di baris 1,
- * contoh nomor 1–8 selaras dengan template naskah); lembar kedua "Petunjuk" berisi penjelasan kolom, kode bentuk soal, dan level kognitif.
+ * contoh nomor 1–11 selaras dengan template naskah); lembar kedua "Petunjuk" berisi penjelasan kolom, kode bentuk soal, dan level kognitif.
  */
 final class BlueprintTemplateWorkbook
 {
@@ -32,6 +32,10 @@ final class BlueprintTemplateWorkbook
         ['', 'Wawasan kebangsaan', 'Ibu kota provinsi', 'Disajikan nama ibu kota, peserta didik dapat menjodohkan dengan provinsinya (5 pernyataan, 7 pilihan jawaban)', 6, 'C2', 'MJD'],
         ['', '', 'Perkalian', 'Disajikan perkalian dua bilangan, peserta didik dapat menentukan hasilnya', 7, 'C1', 'IS'],
         ['Peserta didik mampu bernalar dan menyampaikan pendapat', 'Literasi', 'Manfaat membaca', 'Disajikan permasalahan, peserta didik dapat menjelaskan manfaat membaca disertai alasan', 8, 'C5', 'Uraian'],
+        // Nomor 9–11 memakai SATU bacaan bersama (pada naskah: "Bacaan untuk nomor 9–11"); kisi-kisinya tetap satu baris per nomor.
+        ['Peserta didik mampu memahami informasi dari teks bacaan', 'Teks bacaan', 'Informasi tersurat', 'Disajikan teks, peserta didik dapat menentukan informasi tersurat tentang tokoh', 9, 'C2', 'PG'],
+        ['', '', '', 'Disajikan teks, peserta didik dapat menentukan jumlah murid pada sekolah dalam teks', 10, 'C2', 'PG'],
+        ['', '', '', 'Disajikan teks, peserta didik dapat menentukan sikap tokoh yang sesuai dengan isi teks', 11, 'C3', 'PG'],
     ];
 
     public function build(string $path): void
@@ -75,7 +79,7 @@ final class BlueprintTemplateWorkbook
         }
 
         // Sel digabung pada contoh (CP baris 2–8 pertama, dst.) menunjukkan cara mengisi: cukup isi sel pertama.
-        foreach (['B2:B8', 'C2:C6', 'C7:C8', 'D2:D3', 'D4:D6'] as $range) {
+        foreach (['B2:B8', 'C2:C6', 'C7:C8', 'D2:D3', 'D4:D6', 'B10:B12', 'C10:C12', 'D10:D12'] as $range) {
             $sheet->mergeCells($range);
         }
 
@@ -113,7 +117,7 @@ final class BlueprintTemplateWorkbook
         $lines = [
             ['PETUNJUK PENGISIAN KISI-KISI', null, 'title'],
             ['WAJIB diisi: Indikator Soal, No. Soal, dan Bentuk Soal (judul kolomnya berwarna oranye). Kolom lain bersifat opsional.', null, 'note'],
-            ['Isi lembar "Kisi-kisi" mulai baris 2. Baris contoh (nomor 1–8) boleh dihapus. Jangan mengubah judul kolom di baris 1.', null, 'note'],
+            ['Isi lembar "Kisi-kisi" mulai baris 2. Baris contoh (nomor 1–11) boleh dihapus. Jangan mengubah judul kolom di baris 1.', null, 'note'],
             [null, null, 'gap'],
             ['Kolom', 'Cara mengisi', 'head'],
             ['No.', 'OPSIONAL. Nomor urut baris (tidak dipakai untuk mencocokkan).', null],

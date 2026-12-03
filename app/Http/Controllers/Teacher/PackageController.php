@@ -117,6 +117,7 @@ class PackageController extends Controller
         $package->load([
             ...PackagePresenter::relations(),
             'files',
+            'items.passage',
             'items.reviews.validator:id,name',
             'items.revisions.uploader:id,name',
         ]);
@@ -143,7 +144,7 @@ class PackageController extends Controller
                 'revision_deadline' => $package->assessmentPeriod->revision_deadline?->toDateString(),
             ],
             'downloads' => $draft ? null : DownloadsPresenter::for($package),
-            'items' => $package->items->map(fn (QuestionItem $i): array => PackagePresenter::item($i))->values(),
+            'items' => $package->items->map(fn (QuestionItem $i): array => PackagePresenter::item($i, $package->items))->values(),
             'files' => $files->map(fn (PackageFile $f): array => PackagePresenter::file($f))->values(),
             'extracting' => $files->contains(fn (PackageFile $f): bool => in_array($f->extraction_status, [ExtractionStatus::Pending, ExtractionStatus::Processing], true)),
             'validators' => $validators,

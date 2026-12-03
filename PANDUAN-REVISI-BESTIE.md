@@ -453,3 +453,12 @@ Penyebab (dibuktikan dengan render komponen asli di Chromium lebar 390 px): teks
 - **Naskah final lama tidak lagi bertahan**: saat halaman paket dibuka dan format/tata letak naskah yang tersimpan sudah usang (`PackageDocument::LAYOUT_VERSION` dinaikkan ke 5), naskah final dibuat ulang otomatis (DownloadsPresenter), sehingga tombol unduh selalu memberi versi terbaru. Rekap di dalamnya identik dengan "Rekap validasi siap cetak".
 
 - **Teks soal bergaris-baru di naskah**: tiap baris pada teks soal (hasil Enter/Shift+Enter) kini menjadi paragraf tersendiri, sehingga baris terakhirnya tidak direnggangkan perataan kiri-kanan (mis. "adalah (–2, –5) dan (4, 7)."). Tidak lagi bergantung pada pengaturan Word. `LAYOUT_VERSION` naik ke 6 agar naskah final lama dibuat ulang.
+
+## Bacaan bersama (satu bacaan untuk beberapa soal)
+
+- **Migrasi baru**: `2026_12_02_000100_create_question_passages` (tabel `question_passages` + kolom `question_items.passage_id`). Jalankan `php artisan migrate`.
+- **Unggah naskah**: baris `Bacaan untuk nomor 1–3` + bacaan di bawahnya (lihat PANDUAN-FORMAT-BERKAS.md). Template naskah dan kisi-kisi (.docx/.xlsx) kini memuat contoh nomor 9–11 yang memakai satu bacaan.
+- **Editor guru**: bagian "Bacaan bersama" di form soal; **telaah validator** menampilkan bacaan di atas soal.
+- **Naskah final / soal tervalidasi**: bacaan dicetak sekali ("Bacaan untuk nomor 1–3"). **Naskah CBT**: bacaan disertakan pada tiap nomor (di atas "Pertanyaan:") untuk web ujian.
+- `PackageDocument::LAYOUT_VERSION` naik ke 7 agar naskah final lama dibuat ulang.
+- Catatan: pengecekan kemiripan hanya membandingkan teks soal (bacaan bersama tidak ikut), sehingga soal sebebas bacaan tidak dianggap mirip karena bacaannya sama; bacaan juga tidak masuk arsip.

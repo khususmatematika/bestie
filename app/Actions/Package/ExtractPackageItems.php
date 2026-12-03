@@ -12,6 +12,7 @@ use App\Models\ItemRevision;
 use App\Models\PackageFile;
 use App\Models\QuestionItem;
 use App\Models\QuestionPackage;
+use App\Models\QuestionPassage;
 use App\Services\Documents\BlueprintRowsParser;
 use App\Support\ItemContent;
 use App\Services\Documents\DocumentRows;
@@ -70,6 +71,7 @@ final class ExtractPackageItems
         $warnings = [];
         $reports = [];
         $naskahItems = [];
+        $passages = [];
         $blueprints = [];
 
         try {
@@ -79,7 +81,7 @@ final class ExtractPackageItems
             }
 
             if ($naskah !== null) {
-                [$naskahItems, $reports['naskah']] = $this->readNaskah($naskah);
+                [$naskahItems, $reports['naskah'], $passages] = $this->readNaskah($naskah);
                 $warnings = [...$warnings, ...$reports['naskah']['warnings']];
             }
         } catch (InvalidArgumentException $e) {
@@ -101,6 +103,7 @@ final class ExtractPackageItems
         // Gambar pada naskah DOCX disimpan sebagai lampiran dan dihubungkan ke nomornya.
         $imageIds = [];
         $imageMap = [];
+        $passageImages = array_values(array_map(static fn (array $p): array => $p['images'], $passages));
 
         if ($naskah !== null && $naskah->extension() === 'docx') {
             $byNumber = [];
@@ -108,6 +111,13 @@ final class ExtractPackageItems
             foreach ($assembled['items'] as $row) {
                 if ($row['images'] !== []) {
                     $byNumber[$row['number']] = $row['images'];
+                }
+            }
+
+            // Bacaan bersama memakai nomor semu 1000+i agar gambarnya ikut tersimpan (dan terhapus) bersama gambar soal.
+            foreach ($passageImages as $i => $paths) {
+                if ($paths !== []) {
+                    $byNumber[StoreItemImages::PASSAGE_BASE + $i] = $paths;
                 }
             }
 
@@ -120,15 +130,54 @@ final class ExtractPackageItems
             }
         }
 
-        DB::transaction(function () use ($package, $assembled, $kisi, $naskah, $imageIds, $imageMap): void {
+        $passageWarnings = [];
+
+        DB::transaction(function () use ($package, $assembled, $kisi, $naskah, $imageIds, $imageMap, $passages, &$passageWarnings): void {
             // Ekstraksi ulang menggantikan seluruh butir draft (revisi lama ikut terhapus bersama butirnya).
             QuestionItem::query()->where('package_id', $package->id)->delete();
+            QuestionPassage::query()->where('package_id', $package->id)->delete();
+
+            $numbers = array_map(static fn (array $row): int => $row['number'], $assembled['items']);
+            $byNumber = [];
+
+            foreach ($passages as $i => $p) {
+                $missing = array_values(array_diff(range($p['from'], $p['to']), $numbers));
+
+                if ($missing !== []) {
+                    $passageWarnings[] = 'Bacaan untuk nomor '.$p['from'].'–'.$p['to'].': nomor '.implode(', ', $missing).' tidak ada pada naskah.';
+                }
+
+                $covered = array_values(array_intersect(range($p['from'], $p['to']), $numbers));
+                $map = $imageMap[StoreItemImages::PASSAGE_BASE + $i] ?? [];
+                $body = ItemContent::resolveImageTokens(['stem' => $p['stem']], $map)['stem'];
+
+                if ($covered === [] || trim($body) === '') {
+                    continue;
+                }
+
+                $record = QuestionPassage::query()->create([
+                    'package_id' => $package->id,
+                    'body' => $body,
+                    'images' => array_values($imageIds[StoreItemImages::PASSAGE_BASE + $i] ?? []) ?: null,
+                ]);
+
+                foreach ($covered as $n) {
+                    if (isset($byNumber[$n])) {
+                        $passageWarnings[] = "Nomor {$n} dicantumkan pada lebih dari satu bacaan; bacaan pertama yang dipakai.";
+
+                        continue;
+                    }
+
+                    $byNumber[$n] = $record->id;
+                }
+            }
 
             foreach ($assembled['items'] as $row) {
                 $content = ItemContent::resolveImageTokens($row['content'], $imageMap[$row['number']] ?? []);
 
                 $item = QuestionItem::query()->create([
                     'package_id' => $package->id,
+                    'passage_id' => $byNumber[$row['number']] ?? null,
                     'number' => $row['number'],
                     'blueprint' => $content['blueprint'],
                     'type' => $content['type'],
@@ -152,10 +201,12 @@ final class ExtractPackageItems
                 $item->update(['current_revision_id' => $revision->id]);
             }
 
+            QuestionPassage::pruneOrphans($package->id);
             $this->recalculate->handle($package);
         });
 
         $count = count($assembled['items']);
+        $warnings = [...$warnings, ...$passageWarnings];
 
         foreach (['kisi' => $kisi, 'naskah' => $naskah] as $name => $file) {
             if ($file === null) {
@@ -167,7 +218,7 @@ final class ExtractPackageItems
 
             $file->update([
                 'extraction_status' => $status,
-                'extraction_report' => $report + ['items' => $count, 'package_warnings' => $assembled['warnings']],
+                'extraction_report' => $report + ['items' => $count, 'package_warnings' => [...$assembled['warnings'], ...$passageWarnings]],
             ]);
         }
 
@@ -213,13 +264,13 @@ final class ExtractPackageItems
     }
 
     /**
-     * @return array{0: array<int, array<string, mixed>>, 1: array{warnings: list<string>, skipped?: bool}}
+     * @return array{0: array<int, array<string, mixed>>, 1: array{warnings: list<string>, skipped?: bool}, 2: list<array{from: int, to: int, stem: string, images: list<string>}>}
      */
     private function readNaskah(PackageFile $file): array
     {
         $parsed = $this->naskahReader->read(Storage::disk('local')->path($file->path), $file->extension(), $file->path);
 
-        return [$parsed['items'], ['warnings' => $parsed['warnings'], 'numbers' => count($parsed['items'])]];
+        return [$parsed['items'], ['warnings' => $parsed['warnings'], 'numbers' => count($parsed['items'])], $parsed['passages'] ?? []];
     }
 
     /**

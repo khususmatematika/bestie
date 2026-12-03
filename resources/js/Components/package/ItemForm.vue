@@ -84,6 +84,7 @@ async function onPaste(e: ClipboardEvent, field: string): Promise<void> {
 /** Format teks: bungkus pilihan dengan <b>, <i>, atau <u> (Ctrl+B / Ctrl+I / Ctrl+U atau tombol di atas kolom). */
 function getField(name: string): string {
     if (name === 'stem') return form.stem;
+    if (name === 'passage') return form.passage_body;
     if (name === 'scoring_guide') return form.scoring_guide;
     if (name === 'answer_key') return form.answer_key;
     if (name.startsWith('ans:')) return pairAns[name.slice(4)] ?? '';
@@ -94,6 +95,7 @@ function getField(name: string): string {
 
 function setField(name: string, value: string): void {
     if (name === 'stem') form.stem = value;
+    else if (name === 'passage') form.passage_body = value;
     else if (name === 'scoring_guide') form.scoring_guide = value;
     else if (name === 'answer_key') form.answer_key = value;
     else if (name.startsWith('ans:')) pairAns[name.slice(4)] = value;
@@ -219,7 +221,13 @@ const form = useForm({
         bobot: props.item.blueprint.bobot as number | null,
     },
     attachment: null as File | null,
+    /** Bacaan bersama: isi bacaan, serta aksi 'join_previous' (ikut bacaan soal sebelumnya) atau 'detach' (lepas). */
+    passage_body: props.item.passage?.body ?? '',
+    passage_action: null as 'join_previous' | 'detach' | null,
 });
+
+const showNewPassage = ref(false);
+const passageImageMap = computed(() => ({ ...(props.item.passage?.image_map ?? {}), ...imageMap.value }));
 
 // Menjodohkan & benar/salah: kunci disusun otomatis dari isian per baris (tidak perlu mengetik "A=...; B=...").
 const pairAns = reactive<Record<string, string>>({});
@@ -307,10 +315,10 @@ function submit(): void {
 
     if (props.mode === 'draft') {
         form
-            .transform(({ attachment: _omit, ...rest }) => rest)
+            .transform(({ attachment: _omit, ...rest }) => ({ ...rest, passage_body: rest.passage_action ? null : rest.passage_body }))
             .put(`/teacher/items/${props.item.id}`, options);
     } else {
-        form.transform((data) => data).post(`/teacher/items/${props.item.id}/revision`, { ...options, forceFormData: true });
+        form.transform((data) => ({ ...data, passage_body: data.passage_action ? null : data.passage_body })).post(`/teacher/items/${props.item.id}/revision`, { ...options, forceFormData: true });
     }
 }
 
@@ -369,6 +377,49 @@ function submit(): void {
                 <button v-for="t in MATH_TOOLS" :key="t.title" type="button" class="btn-secondary min-w-9 px-2 py-1 text-sm" :title="t.title" @mousedown.prevent @click="insertMath(t.tex)">{{ t.label }}</button>
                 <p class="w-full text-xs text-ink-faint">Klik kolom yang ingin diisi, lalu pilih simbol; rumus ditulis di antara \( dan \) dan tampil pada pratinjau. Rumus dari Word (Equation) otomatis terbaca.</p>
             </div>
+            <!-- Bacaan bersama: satu bacaan untuk beberapa nomor berurutan (mapel bahasa) -->
+            <fieldset class="space-y-3 rounded-xl border border-line bg-surface-2/50 p-4">
+                <legend class="px-1 text-sm font-bold text-ink">Bacaan bersama <span class="font-normal text-ink-faint">(opsional)</span></legend>
+
+                <template v-if="item.passage && form.passage_action !== 'detach'">
+                    <p class="text-xs text-ink-soft">Bacaan untuk nomor <strong>{{ item.passage.range }}</strong>. Perubahan pada kolom ini berlaku untuk semua nomor tersebut.</p>
+                    <textarea v-model="form.passage_body" v-autogrow data-fmt="passage" rows="5" class="input font-serif" aria-label="Bacaan" @paste="onPaste($event, 'passage')" />
+                    <p v-if="form.errors.passage_body" class="error-text" role="alert">{{ form.errors.passage_body }}</p>
+                    <div v-if="/\\\(|⟦(?:img|rb):|<(?:b|i|u|sub|sup)>/.test(form.passage_body)" class="rounded-xl border border-dashed border-line bg-surface p-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-ink-faint">Pratinjau bacaan</p>
+                        <p class="mt-1 whitespace-pre-line font-serif text-ink"><MathText :text="form.passage_body" :images="passageImageMap" /></p>
+                    </div>
+                    <button type="button" class="btn-secondary btn-sm" @click="form.passage_action = 'detach'">Lepas soal ini dari bacaan</button>
+                </template>
+
+                <template v-else-if="form.passage_action === 'detach'">
+                    <p class="text-sm text-ink-soft">Soal ini akan dilepas dari bacaan nomor {{ item.passage?.range }} saat disimpan (hanya soal pertama atau terakhir pada kelompok yang dapat dilepas).</p>
+                    <button type="button" class="btn-secondary btn-sm" @click="form.passage_action = null">Batalkan</button>
+                </template>
+
+                <template v-else-if="form.passage_action === 'join_previous'">
+                    <p class="text-sm text-ink-soft">Soal ini akan memakai bacaan nomor {{ item.passage_prev }} saat disimpan.</p>
+                    <button type="button" class="btn-secondary btn-sm" @click="form.passage_action = null">Batalkan</button>
+                </template>
+
+                <template v-else>
+                    <p class="text-xs text-ink-soft">Soal ini tidak memakai bacaan bersama. Bila beberapa nomor berurutan memakai satu teks bacaan, tulis bacaannya sekali di nomor pertama, lalu pada nomor berikutnya pilih &quot;Pakai bacaan soal sebelumnya&quot;.</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button v-if="item.passage_prev" type="button" class="btn-secondary btn-sm" @click="form.passage_action = 'join_previous'">Pakai bacaan soal sebelumnya (nomor {{ item.passage_prev }})</button>
+                        <button v-if="!showNewPassage" type="button" class="btn-secondary btn-sm" @click="showNewPassage = true"><Plus class="size-4" /> Tambah bacaan</button>
+                    </div>
+                    <template v-if="showNewPassage">
+                        <textarea v-model="form.passage_body" v-autogrow data-fmt="passage" rows="5" class="input font-serif" aria-label="Bacaan baru" placeholder="Tulis atau tempel teks bacaan di sini…" @paste="onPaste($event, 'passage')" />
+                        <div v-if="/\\\(|⟦(?:img|rb):|<(?:b|i|u|sub|sup)>/.test(form.passage_body)" class="rounded-xl border border-dashed border-line bg-surface p-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-ink-faint">Pratinjau bacaan</p>
+                            <p class="mt-1 whitespace-pre-line font-serif text-ink"><MathText :text="form.passage_body" :images="passageImageMap" /></p>
+                        </div>
+                    </template>
+                </template>
+
+                <p v-if="form.errors.passage_action" class="error-text" role="alert">{{ form.errors.passage_action }}</p>
+            </fieldset>
+
             <FormField v-slot="{ id, invalid }" :label="form.type === 'menjodohkan' ? 'Stimulus / petunjuk soal' : 'Teks soal'" :error="form.errors.stem" hint="Gambar: salin (Ctrl+V) lalu tempel langsung di kolom ini, termasuk pada pilihan jawaban, pernyataan menjodohkan, dan kunci/pengecoh. Tebal/miring/garis bawah: blok teks lalu Ctrl+B / I / U. Rumus ditulis di antara \\( dan \\) dengan sintaks LaTeX, mis. \\(\\frac{15}{56}\\). Penanda ⟦(?:img|rb):…⟧ adalah gambar; hapus penanda untuk membuang gambar dari teks." required>
                 <textarea :id="id" v-model="form.stem" v-autogrow data-fmt="stem" rows="5" class="input font-serif" :class="{ 'input-error': invalid }" @paste="onPaste($event, 'stem')" />
             </FormField>

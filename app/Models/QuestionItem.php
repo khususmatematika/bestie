@@ -17,6 +17,7 @@ class QuestionItem extends Model
      */
     protected $fillable = [
         'package_id',
+        'passage_id',
         'number',
         'status',
         'blueprint',
@@ -53,6 +54,14 @@ class QuestionItem extends Model
     public function package(): BelongsTo
     {
         return $this->belongsTo(QuestionPackage::class, 'package_id');
+    }
+
+    /**
+     * @return BelongsTo<QuestionPassage, $this>
+     */
+    public function passage(): BelongsTo
+    {
+        return $this->belongsTo(QuestionPassage::class, 'passage_id');
     }
 
     /**

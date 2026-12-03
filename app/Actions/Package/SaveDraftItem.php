@@ -8,6 +8,7 @@ use App\Exceptions\WorkflowException;
 use App\Models\ItemRevision;
 use App\Models\QuestionItem;
 use App\Models\QuestionPackage;
+use App\Models\QuestionPassage;
 use App\Models\User;
 use App\Support\ActivityLogger;
 use App\Support\ItemContent;
@@ -96,6 +97,7 @@ final class SaveDraftItem
             $package = $this->lockedDraft(QuestionPackage::query()->findOrFail($item->package_id), $teacher);
 
             QuestionItem::query()->whereKey($item->id)->delete();
+            QuestionPassage::pruneOrphans($package->id);
 
             // Nomor dirapatkan lagi (33 dihapus: 34→33, 35→34, …); celah lama ikut tertutup.
             $this->compactNumbers($package);

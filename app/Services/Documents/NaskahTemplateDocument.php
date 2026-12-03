@@ -7,7 +7,7 @@ namespace App\Services\Documents;
 /**
  * Template naskah soal (.docx) sesuai format yang dibaca BESTIE: judul bagian, penomoran otomatis Word,
  * pilihan berhuruf otomatis, kunci berwarna merah, rumus Equation. Berisi contoh untuk keenam bentuk soal
- * (nomor 1–8) yang selaras dengan contoh pada template kisi-kisi.
+ * (nomor 1–11) yang selaras dengan contoh pada template kisi-kisi.
  */
 final class NaskahTemplateDocument
 {
@@ -29,6 +29,7 @@ final class NaskahTemplateDocument
             '• KUNCI JAWABAN = beri WARNA FONT MERAH pada pilihan yang benar. Benar/Salah: tulis pernyataan berhuruf (A, B, …) di bawah soal, akhiri tiap pernyataan dengan "(B/S)", lalu warnai huruf yang benar (B atau S). Menjodohkan: tulis jawaban yang benar di dalam tanda kurung merah di akhir tiap pernyataan, lalu tambahkan satu baris "Pengecoh: ..." (pisahkan dengan titik koma) agar pilihan jawaban lebih banyak daripada pernyataan, mis. 5 pernyataan = minimal 6 pilihan.',
             '• Isian dan Uraian: kunci/pedoman penskoran tidak dibaca dari naskah; isi di BESTIE pada halaman soal.',
             '• RUMUS: Insert → Equation. GAMBAR: tempel langsung di bawah teks soal. Teks tanpa nomor di antara soal dan pilihan dianggap bagian soal (stimulus).',
+            '• BACAAN BERSAMA (satu bacaan untuk beberapa soal berurutan, mis. mapel bahasa): sebelum soal pertama yang memakainya, tulis satu baris "Bacaan untuk nomor 9–11" (nomor = nomor otomatis Word), lalu tulis bacaannya di bawahnya (paragraf, gambar, rumus, tabel). Bacaan berakhir di soal bernomor pertama. Lalu tulis soal 9, 10, 11 seperti biasa; JANGAN menyalin bacaan ke tiap soal dan JANGAN memakai nomor otomatis Word di dalam bacaan. Penanda lain yang dikenali: "Bacaan nomor 4 dan 5", "Bacaan soal no. 6 s.d. 8". Pada naskah final bacaan tercetak sekali; pada naskah CBT bacaan ikut di tiap nomor.',
             '• Warna oranye dianggap penanda revisi dan diabaikan. Satu berkas maksimal 5 pilihan (A–E) per soal.',
         ])]]], 0, 10);
 
@@ -91,6 +92,22 @@ final class NaskahTemplateDocument
         $d->paragraph('', ['after' => 0]);
         $d->paragraph('Uraian', ['bold' => true, 'after' => 80]);
         $d->runs([['text' => 'Jelaskan dua manfaat membaca buku bagi pelajar, disertai alasannya!']], ['numId' => $q]);
+
+        // ---- Bacaan bersama: satu bacaan untuk nomor 9–11 (nomor tetap berlanjut dari daftar yang sama)
+        $d->paragraph('', ['after' => 0]);
+        $d->paragraph('Pilihan Ganda', ['bold' => true, 'after' => 80]);
+        $d->paragraph('Bacaan untuk nomor 9–11', ['bold' => true, 'after' => 60]);
+        $d->paragraph('Pak Dedi mengajar di sebuah sekolah kecil di tepi hutan. Sekolah itu hanya memiliki sepuluh murid dan dua guru. Setiap pagi, murid-murid berjalan kaki selama dua puluh menit untuk sampai ke sekolah.', ['align' => 'both', 'indent' => 0.5, 'after' => 60]);
+        $d->paragraph('Meskipun sederhana, murid-murid sangat bersemangat belajar. Mereka percaya bahwa pendidikan akan membuka jalan menuju masa depan yang lebih baik.', ['align' => 'both', 'indent' => 0.5, 'after' => 120]);
+
+        $d->runs([['text' => 'Di manakah Pak Dedi mengajar?']], ['numId' => $q]);
+        $this->options($d, ['Di kota besar', 'Di sekolah kecil di tepi hutan', 'Di pesantren', 'Di sekolah luar negeri', 'Di perpustakaan'], 'B');
+
+        $d->runs([['text' => 'Berapa jumlah murid pada sekolah tersebut?']], ['numId' => $q]);
+        $this->options($d, ['Dua', 'Lima', 'Sepuluh', 'Dua puluh', 'Seratus'], 'C');
+
+        $d->runs([['text' => 'Sikap murid-murid terhadap belajar yang sesuai dengan bacaan adalah ....']], ['numId' => $q]);
+        $this->options($d, ['Malas', 'Bersemangat', 'Ragu-ragu', 'Acuh tak acuh', 'Mudah menyerah'], 'B');
 
         $d->save($path);
     }

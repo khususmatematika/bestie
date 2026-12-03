@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Teacher;
 
 use App\Actions\Package\SaveDraftItem;
+use App\Actions\Package\SavePassage;
 use App\Actions\Package\StorePastedImage;
 use App\Actions\Package\UploadItemRevision;
 use App\Http\Controllers\Controller;
@@ -43,9 +44,10 @@ class ItemController extends Controller
         return back()->with('success', $changed > 0 ? "Nomor soal dirapikan menjadi berurutan ({$changed} nomor diubah)." : 'Nomor soal sudah berurutan.');
     }
 
-    public function update(ItemContentRequest $request, QuestionItem $item, SaveDraftItem $action): RedirectResponse
+    public function update(ItemContentRequest $request, QuestionItem $item, SaveDraftItem $action, SavePassage $passages): RedirectResponse
     {
-        $action->update($item, $request->user(), Arr::except($request->validated(), ['attachment']));
+        $action->update($item, $request->user(), Arr::except($request->validated(), ['attachment', 'passage_body', 'passage_action']));
+        $passages->handle($item, $request->user(), $request->validated('passage_action'), $request->validated('passage_body'));
 
         return back()->with('success', "Nomor {$item->number} disimpan.");
     }
@@ -69,14 +71,15 @@ class ItemController extends Controller
         return back()->with('success', "Nomor {$item->number} dihapus; nomor sesudahnya bergeser naik.");
     }
 
-    public function revise(ItemContentRequest $request, QuestionItem $item, UploadItemRevision $action): RedirectResponse
+    public function revise(ItemContentRequest $request, QuestionItem $item, UploadItemRevision $action, SavePassage $passages): RedirectResponse
     {
         $action->handle(
             $item,
             $request->user(),
-            Arr::except($request->validated(), ['attachment']),
+            Arr::except($request->validated(), ['attachment', 'passage_body', 'passage_action']),
             $request->file('attachment'),
         );
+        $passages->handle($item, $request->user(), $request->validated('passage_action'), $request->validated('passage_body'));
 
         return back()->with('success', "Nomor {$item->number} diunggah ulang dan menunggu cek ulang validator.");
     }

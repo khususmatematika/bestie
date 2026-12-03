@@ -42,8 +42,8 @@ final class CbtDocument
 
     public function build(QuestionPackage $package, string $path): void
     {
-        $items = QuestionItem::query()->where('package_id', $package->id)->orderBy('number')->get();
-        $ids = $items->flatMap(static fn (QuestionItem $i): array => (array) ($i->images ?? []))->unique()->values()->all();
+        $items = QuestionItem::query()->with('passage')->where('package_id', $package->id)->orderBy('number')->get();
+        $ids = $items->flatMap(static fn (QuestionItem $i): array => [...(array) ($i->images ?? []), ...(array) ($i->passage?->images ?? [])])->unique()->values()->all();
         $files = $ids === [] ? collect() : PackageFile::query()->whereIn('id', $ids)->get()->keyBy('id');
 
         $doc = new DocxBuilder('Times New Roman', 12, 2.54);
@@ -57,7 +57,7 @@ final class CbtDocument
 
         foreach ($items as $item) {
             $loader = static function (int $id) use ($files, $item): ?array {
-                $file = in_array($id, (array) ($item->images ?? []), true) ? $files->get($id) : null;
+                $file = in_array($id, [...(array) ($item->images ?? []), ...(array) ($item->passage?->images ?? [])], true) ? $files->get($id) : null;
 
                 return $file !== null && Storage::disk('local')->exists($file->path)
                     ? ['bytes' => (string) Storage::disk('local')->get($file->path), 'ext' => $file->extension()]
@@ -187,6 +187,13 @@ final class CbtDocument
      */
     private function soal(DocxBuilder $doc, QuestionItem $item, string $text, callable $loader): void
     {
+        // Web ujian menerima satu teks per nomor: bacaan bersama disalin ke tiap nomor yang memakainya (di atas pertanyaan).
+        $passage = trim((string) ($item->passage?->body ?? ''));
+
+        if ($passage !== '') {
+            $text = $passage."\n\nPertanyaan:\n".$text;
+        }
+
         preg_match_all('/⟦img:(\d+)⟧/u', $text, $inStem);
         $ids = array_map('intval', $inStem[1]);
 
@@ -196,6 +203,8 @@ final class CbtDocument
             'answer_key' => (string) $item->answer_key,
             'scoring_guide' => (string) $item->scoring_guide,
         ]);
+        preg_match_all('/⟦img:(\d+)⟧/u', $passage, $inPassage);
+        $used = [...$used, ...array_map('intval', $inPassage[1])];
 
         foreach ((array) ($item->images ?? []) as $id) {
             if (! in_array((int) $id, $used, true)) {

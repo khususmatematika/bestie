@@ -59,7 +59,7 @@ class GuideAndTemplatesTest extends TestCase
 
         $this->assertSame([], $read['warnings']);
         $this->assertSame(
-            ['pg', 'pg', 'pg_kompleks', 'benar_salah', 'benar_salah', 'menjodohkan', 'isian', 'uraian'],
+            ['pg', 'pg', 'pg_kompleks', 'benar_salah', 'benar_salah', 'menjodohkan', 'isian', 'uraian', 'pg', 'pg', 'pg'],
             array_values(array_map(static fn (array $i): string => $i['type'], $read['items'])),
         );
         $this->assertSame('C', $read['items'][1]['answer_key']);
@@ -67,6 +67,10 @@ class GuideAndTemplatesTest extends TestCase
         $this->assertSame('A=B; B=S', $read['items'][4]['answer_key']);
         $this->assertSame("A=Jawa Timur; B=Jawa Barat; C=Jawa Tengah; D=Bali; E=Nusa Tenggara Barat\nPengecoh: Sulawesi Selatan; Kalimantan Timur", $read['items'][6]['answer_key']);
         $this->assertSame('A=B; B=S; C=B', $read['items'][5]['answer_key']);
+        // Contoh bacaan bersama: nomor 9–11.
+        $this->assertCount(1, $read['passages']);
+        $this->assertSame([9, 11], [$read['passages'][0]['from'], $read['passages'][0]['to']]);
+        $this->assertStringContainsString('Pak Dedi', $read['passages'][0]['stem']);
 
         @unlink($path);
     }
@@ -80,8 +84,8 @@ class GuideAndTemplatesTest extends TestCase
         $parsed = app(BlueprintRowsParser::class)->parse($rows);
 
         $this->assertSame([], $parsed['warnings']);
-        $this->assertSame(range(1, 8), array_keys($parsed['rows']));
-        $this->assertSame(['pg', 'pg', 'pg_kompleks', 'benar_salah', 'benar_salah', 'menjodohkan', 'isian', 'uraian'], array_values(array_map(static fn (array $r): ?string => $r['type'], $parsed['rows'])));
+        $this->assertSame(range(1, 11), array_keys($parsed['rows']));
+        $this->assertSame(['pg', 'pg', 'pg_kompleks', 'benar_salah', 'benar_salah', 'menjodohkan', 'isian', 'uraian', 'pg', 'pg', 'pg'], array_values(array_map(static fn (array $r): ?string => $r['type'], $parsed['rows'])));
         // Sel digabung diwariskan ke baris di bawahnya.
         $this->assertSame($parsed['rows'][1]['blueprint']['cp'], $parsed['rows'][7]['blueprint']['cp']);
         $this->assertNotSame($parsed['rows'][1]['blueprint']['cp'], $parsed['rows'][8]['blueprint']['cp']);
@@ -98,7 +102,7 @@ class GuideAndTemplatesTest extends TestCase
         $parsed = app(BlueprintRowsParser::class)->parse($rows);
 
         $this->assertSame([], $parsed['warnings']);
-        $this->assertSame(range(1, 8), array_keys($parsed['rows']));
+        $this->assertSame(range(1, 11), array_keys($parsed['rows']));
         $this->assertSame('menjodohkan', $parsed['rows'][6]['type']);
 
         $user = $this->userWith(RoleName::Teacher);

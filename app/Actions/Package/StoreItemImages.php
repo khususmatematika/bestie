@@ -18,6 +18,9 @@ use Illuminate\Support\Str;
  */
 final class StoreItemImages
 {
+    /** Nomor semu untuk gambar bacaan bersama (bacaan ke-i = PASSAGE_BASE + i); nomor soal asli maksimal 999. */
+    public const PASSAGE_BASE = 1000;
+
     private const MAX_PER_ITEM = 30;
 
     private const MAX_TOTAL = 300;
@@ -85,7 +88,7 @@ final class StoreItemImages
             $file = PackageFile::query()->create([
                 'package_id' => $package->id,
                 'kind' => FileKind::Lampiran,
-                'original_name' => 'gambar-no-'.$number.'-'.($index + 1).'.'.$extension,
+                'original_name' => ($number >= self::PASSAGE_BASE ? 'gambar-no-bacaan'.($number - self::PASSAGE_BASE + 1) : 'gambar-no-'.$number).'-'.($index + 1).'.'.$extension,
                 'path' => $path,
                 'mime' => $extension === 'jpg' ? 'image/jpeg' : 'image/'.$extension,
                 'size' => strlen($bytes),

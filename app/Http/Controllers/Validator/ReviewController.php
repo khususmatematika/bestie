@@ -46,7 +46,7 @@ class ReviewController extends Controller
         $item = QuestionItem::query()
             ->where('package_id', $package->id)
             ->where('number', $selected)
-            ->with(['reviews.validator:id,name', 'revisions.uploader:id,name'])
+            ->with(['passage', 'reviews.validator:id,name', 'revisions.uploader:id,name'])
             ->firstOrFail();
 
         $writable = $package->isWritable();

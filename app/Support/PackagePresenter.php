@@ -101,9 +101,11 @@ final class PackagePresenter
      *
      * @return array<string, mixed>
      */
-    public static function item(QuestionItem $item): array
+    public static function item(QuestionItem $item, ?\Illuminate\Support\Collection $all = null): array
     {
         return [
+            'passage' => self::passage($item, $all),
+            'passage_prev' => self::previousPassageRange($item, $all),
             'id' => $item->id,
             'number' => $item->number,
             'status' => $item->status->value,
@@ -148,6 +150,58 @@ final class PackagePresenter
     }
 
     /**
+     * Bacaan bersama butir ini (isi, rentang nomor, peta gambar) atau null.
+     *
+     * @param  \Illuminate\Support\Collection<int, QuestionItem>|null  $all  seluruh butir paket (menghindari kueri tambahan)
+     * @return array<string, mixed>|null
+     */
+    private static function passage(QuestionItem $item, ?\Illuminate\Support\Collection $all): ?array
+    {
+        if ($item->passage_id === null || $item->passage === null) {
+            return null;
+        }
+
+        $numbers = self::passageNumbers((int) $item->passage_id, $all);
+
+        return [
+            'id' => $item->passage->id,
+            'body' => $item->passage->body,
+            'range' => \App\Models\QuestionPassage::rangeLabel($numbers),
+            'numbers' => $numbers,
+            'image_map' => (object) collect($item->passage->images ?? [])->mapWithKeys(static fn (int $id): array => [(string) $id => route('packages.files.download', [$item->package_id, $id]).'?inline=1'])->all(),
+        ];
+    }
+
+    /**
+     * Rentang bacaan milik soal sebelumnya bila butir ini belum punya bacaan (untuk tombol "pakai bacaan soal sebelumnya").
+     *
+     * @param  \Illuminate\Support\Collection<int, QuestionItem>|null  $all
+     */
+    private static function previousPassageRange(QuestionItem $item, ?\Illuminate\Support\Collection $all): ?string
+    {
+        if ($item->passage_id !== null || $all === null) {
+            return null;
+        }
+
+        $previous = $all->firstWhere('number', $item->number - 1);
+
+        return $previous?->passage_id === null ? null : \App\Models\QuestionPassage::rangeLabel(self::passageNumbers((int) $previous->passage_id, $all));
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, QuestionItem>|null  $all
+     * @return list<int>
+     */
+    private static function passageNumbers(int $passageId, ?\Illuminate\Support\Collection $all): array
+    {
+        $numbers = $all !== null
+            ? $all->where('passage_id', $passageId)->pluck('number')
+            : QuestionItem::query()->where('passage_id', $passageId)->pluck('number');
+
+        return $numbers->map(static fn ($n): int => (int) $n)->sort()->values()->all();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function file(PackageFile $file): array
@@ -175,7 +229,7 @@ final class PackagePresenter
      */
     private static function unreferencedImages(QuestionItem $item): array
     {
-        $text = $item->stem.' '.implode(' ', array_filter((array) ($item->options ?? []), 'is_string')).' '.$item->answer_key.' '.$item->scoring_guide;
+        $text = $item->stem.' '.implode(' ', array_filter((array) ($item->options ?? []), 'is_string')).' '.$item->answer_key.' '.$item->scoring_guide.' '.($item->passage?->body ?? '');
         preg_match_all('/⟦img:(\d+)⟧/u', $text, $m);
         $used = array_map('intval', $m[1]);
 

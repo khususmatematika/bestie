@@ -73,6 +73,7 @@ const rules = [
     { t: 'Menjodohkan', d: 'Tulis jawaban benar di dalam tanda kurung merah di akhir tiap pernyataan, mis. "Surabaya (Jawa Timur)". Lalu satu baris "Pengecoh: Sulawesi Selatan; Kalimantan Timur" (pisahkan dengan titik koma). Pilihan jawaban harus lebih banyak daripada pernyataan: 5 pernyataan = minimal 6 pilihan.' },
     { t: 'Isian & uraian', d: 'Kunci/pedoman penskoran tidak dibaca dari naskah; isi di BESTIE pada halaman soal.' },
     { t: 'Rumus & gambar', d: 'Rumus: Insert → Equation. Gambar: tempel di bawah teks soal. Keduanya tampil pada telaah dan naskah final.' },
+    { t: 'Bacaan bersama', d: 'Satu bacaan untuk beberapa soal berurutan (mapel bahasa): sebelum soal pertama, tulis satu baris "Bacaan untuk nomor 1–3", lalu bacaannya (paragraf, gambar, rumus, tabel) di bawahnya, kemudian soal 1, 2, 3 seperti biasa. Jangan menyalin bacaan ke tiap soal dan jangan memakai nomor otomatis Word di dalam bacaan. Naskah final mencetak bacaan sekali; naskah CBT menyertakan bacaan pada tiap nomor.' },
     { t: 'Stimulus', d: 'Paragraf tanpa nomor di antara soal dan pilihan dianggap bagian soal (bacaan, tabel, kutipan).' },
 ];
 

@@ -68,6 +68,8 @@ final class ExamDocxParser
         $number = 0;
         $pendingImages = [];
         $lastOptionList = null;
+        $passages = [];
+        $passage = null;
 
         foreach ($blocks as $block) {
             $text = $block['rich'] ?? $block['text'];
@@ -81,10 +83,40 @@ final class ExamDocxParser
                 continue;
             }
 
+            // Penanda bacaan bersama: "Bacaan untuk nomor 1–3". Teks di bawahnya (sampai soal bernomor pertama) adalah bacaannya.
+            if ($list === null && $text !== '' && ($range = $this->passageMarker($block['text'])) !== null) {
+                if ($current !== null) {
+                    $questions[] = $current;
+                    $current = null;
+                }
+
+                if ($passage !== null) {
+                    $warnings[] = 'Bacaan untuk nomor '.$passage['from'].'–'.$passage['to'].' tidak diikuti soal bernomor; diabaikan.';
+                }
+
+                if (! $range['contiguous']) {
+                    $warnings[] = 'Penanda bacaan "'.$block['text'].'": nomor harus berurutan; dipakai rentang '.$range['from'].'–'.$range['to'].'.';
+                }
+
+                $passage = ['from' => $range['from'], 'to' => $range['to'], 'lines' => [], 'images' => []];
+                $lastOptionList = null;
+
+                continue;
+            }
+
             // Stem: paragraf berdaftar angka tingkat 0.
             if ($list !== null && $list['fmt'] === 'decimal' && $this->startsQuestion($list, $current) && ! $this->nestedInStem($list, $current)) {
                 if ($current !== null) {
                     $questions[] = $current;
+                }
+
+                if ($passage !== null) {
+                    if ($number + 1 !== $passage['from']) {
+                        $warnings[] = 'Bacaan ditulis untuk nomor '.$passage['from'].'–'.$passage['to'].', tetapi soal yang mengikutinya bernomor '.($number + 1).'; rentang sesuai tulisan yang dipakai.';
+                    }
+
+                    $passages[] = ['from' => $passage['from'], 'to' => $passage['to'], 'stem' => ItemContent::text(trim(implode("\n", $passage['lines'])), 20000), 'images' => array_values(array_unique($passage['images']))];
+                    $passage = null;
                 }
 
                 $number++;
@@ -101,6 +133,13 @@ final class ExamDocxParser
 
             if ($text === '' && $block['images'] === [] && ! $emptyLetter) {
                 $lastOptionList = null;
+
+                continue;
+            }
+
+            if ($current === null && $passage !== null) {
+                $passage['lines'][] = ($list !== null && $list['fmt'] === 'bullet') ? '• '.$text : $text;
+                $passage['images'] = [...$passage['images'], ...$block['images']];
 
                 continue;
             }
@@ -239,6 +278,10 @@ final class ExamDocxParser
             $questions[] = $current;
         }
 
+        if ($passage !== null) {
+            $warnings[] = 'Bacaan untuk nomor '.$passage['from'].'–'.$passage['to'].' tidak diikuti soal bernomor; diabaikan.';
+        }
+
         $items = [];
 
         foreach ($questions as $question) {
@@ -249,9 +292,43 @@ final class ExamDocxParser
             $warnings[] = 'Ada gambar setelah butir terakhir yang tidak terhubung ke nomor mana pun.';
         }
 
-        return ['items' => $items, 'warnings' => $warnings];
+        return ['items' => $items, 'warnings' => $warnings, 'passages' => $passages];
     }
 
+    /**
+     * Mengenali baris penanda bacaan bersama, mis. "Bacaan untuk nomor 1–3", "Bacaan nomor 4 dan 5", "Bacaan soal no. 6 s.d. 8".
+     *
+     * @return array{from: int, to: int, contiguous: bool}|null
+     */
+    private function passageMarker(string $text): ?array
+    {
+        $text = trim($text);
+
+        if (mb_strlen($text) > 90 || preg_match('/^bacaan\s+(?:untuk\s+)?(?:soal\s+)?(?:nomor|no\.?)\s*(.+?)[\s:.]*$/iu', $text, $m) !== 1) {
+            return null;
+        }
+
+        $rest = $m[1];
+
+        // Hanya angka, pemisah, dan kata penghubung yang boleh muncul setelah "nomor".
+        if (preg_match('/\d/', $rest) !== 1 || preg_replace('/\d+|dan|sampai|s\.?\s*d\.?|hingga|dengan|[\s,&\-–—.]+/iu', '', $rest) !== '') {
+            return null;
+        }
+
+        preg_match_all('/\d+/', $rest, $n);
+        $numbers = array_map('intval', $n[0]);
+        $range = preg_match('/[\-–—]|sampai|s\.?\s*d\.?|hingga/iu', $rest) === 1 && count($numbers) >= 2;
+        $from = $range ? $numbers[0] : min($numbers);
+        $to = $range ? $numbers[count($numbers) - 1] : max($numbers);
+
+        if ($to < $from) {
+            return null;
+        }
+
+        sort($numbers);
+
+        return ['from' => $from, 'to' => $to, 'contiguous' => $range || $numbers === range($from, $to)];
+    }
 
     /**
      * Daftar angka tingkat 0 berbeda dari daftar nomor soal, padahal soal bentuk berpilihan (PG/PG kompleks/menjodohkan)

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Documents;
 
 /**
- * Template kisi-kisi dalam Word (.docx): satu tabel berjudul kolom standar (lanskap) dengan contoh nomor 1–8.
+ * Template kisi-kisi dalam Word (.docx): satu tabel berjudul kolom standar (lanskap) dengan contoh nomor 1–11.
  * Dibaca BESTIE lewat DocumentRows::fromTables(); kolom WAJIB (Indikator Soal, No. Soal, Bentuk Soal) berjudul oranye.
  */
 final class BlueprintTemplateDocument
@@ -22,12 +22,13 @@ final class BlueprintTemplateDocument
 
         $box = ['fill' => 'EEF2FF', 'align' => 'left', 'bold' => false, 'size' => 9];
         $d->grid([100], [[$box + ['text' => implode("\n", [
-            'CARA MEMAKAI (teks di luar tabel tidak dibaca; baris contoh nomor 1–8 boleh dihapus)',
+            'CARA MEMAKAI (teks di luar tabel tidak dibaca; baris contoh nomor 1–11 boleh dihapus)',
             '• WAJIB diisi: Indikator Soal, No. Soal, dan Bentuk Soal (judul kolom berwarna oranye). Capaian Pembelajaran, Materi, Submateri, dan Level Kognitif OPSIONAL.',
             '• No. Soal = nomor pada naskah (angka saja). Kolom inilah yang dicocokkan dengan nomor di naskah. Satu nomor satu baris.',
             '• Bentuk Soal: PG = Pilihan Ganda · PGK = Pilihan Ganda Kompleks · BS = Benar/Salah · MJD = Menjodohkan · IS = Isian Singkat · Uraian.',
             '• Level Kognitif: C1 Pengetahuan · C2 Pemahaman · C3 Aplikasi · C4 Analisis · C5 Evaluasi · C6 Kreasi.',
             '• Capaian Pembelajaran/Materi/Submateri yang sama untuk beberapa nomor cukup ditulis pada baris pertamanya; baris di bawah yang dikosongkan otomatis mewarisi.',
+            '• Soal yang memakai bacaan bersama (mis. nomor 9–11) tetap ditulis satu baris per nomor; bacaannya diatur di naskah, bukan di kisi-kisi.',
             '• Jangan mengubah judul kolom dan jangan menambah tabel lain sebelum tabel kisi-kisi.',
         ])]]], 0, 9);
 

@@ -10,6 +10,7 @@ use App\Models\PackageFile;
 use Illuminate\Support\Facades\Storage;
 use App\Models\QuestionItem;
 use App\Models\QuestionPackage;
+use App\Models\QuestionPassage;
 use App\Services\Documents\DocxBuilder;
 use App\Support\ExportFormat;
 use App\Support\MatchingKey;
@@ -23,7 +24,7 @@ use App\Support\Settings;
 final class PackageDocument
 {
     /** Naikkan bila tata letak dokumen berubah agar naskah final lama dibuat ulang. */
-    public const LAYOUT_VERSION = 6;
+    public const LAYOUT_VERSION = 7;
 
     /** Sidik format dokumen saat ini: format Admin, nama sekolah, logo kop, dan versi tata letak. */
     public static function fingerprint(): string
@@ -49,7 +50,7 @@ final class PackageDocument
         $isFinished = in_array($package->status, [PackageStatus::Fix, PackageStatus::Terkunci], true);
 
         $items = QuestionItem::query()
-            ->with(['revisions', 'reviews'])
+            ->with(['revisions', 'reviews', 'passage'])
             ->where('package_id', $package->id)
             ->orderBy('number')
             ->get();
@@ -156,7 +157,15 @@ final class PackageDocument
 
         $files = $this->imageFiles($items);
 
+        // Bacaan bersama dicetak sekali di awal kelompoknya ("Bacaan untuk nomor 1–3"), lalu soal-soalnya.
+        $printedPassages = [];
+
         foreach ($items as $item) {
+            if ($item->passage !== null && ! isset($printedPassages[$item->passage_id])) {
+                $printedPassages[$item->passage_id] = true;
+                $this->passage($doc, $item->passage, $items, $files);
+            }
+
             $this->item($doc, $item, ! $final, $files);
         }
 
@@ -256,9 +265,44 @@ final class PackageDocument
      */
     private function imageFiles($items)
     {
-        $ids = $items->flatMap(static fn (QuestionItem $i): array => (array) ($i->images ?? []))->unique()->values()->all();
+        $ids = $items->flatMap(static fn (QuestionItem $i): array => [...(array) ($i->images ?? []), ...(array) ($i->passage?->images ?? [])])->unique()->values()->all();
 
         return $ids === [] ? collect() : PackageFile::query()->whereIn('id', $ids)->get()->keyBy('id');
+    }
+
+    /**
+     * Bacaan bersama: judul "Bacaan untuk nomor …" lalu isinya (gambar dan rumus ikut), sebelum soal pertama kelompok.
+     *
+     * @param  \Illuminate\Support\Collection<int, QuestionItem>  $items  butir yang dicetak
+     * @param  \Illuminate\Support\Collection<int, PackageFile>  $files
+     */
+    private function passage(DocxBuilder $doc, QuestionPassage $passage, $items, $files): void
+    {
+        $numbers = $items->where('passage_id', $passage->id)->pluck('number')->map(static fn ($n): int => (int) $n)->all();
+
+        $loader = static function (int $id) use ($files, $passage): ?array {
+            $file = in_array($id, (array) ($passage->images ?? []), true) ? $files->get($id) : null;
+
+            return $file !== null && Storage::disk('local')->exists($file->path)
+                ? ['bytes' => (string) Storage::disk('local')->get($file->path), 'ext' => $file->extension()]
+                : null;
+        };
+
+        $doc->paragraph('Bacaan untuk nomor '.QuestionPassage::rangeLabel($numbers), ['bold' => true, 'after' => 60]);
+
+        $paragraphs = self::splitLines($doc->richRuns((string) $passage->body, [], $loader));
+
+        foreach ($paragraphs as $n => $runs) {
+            $doc->runs($runs, ['align' => 'both', 'indent' => 0.5, 'after' => $n === array_key_last($paragraphs) ? 100 : 0]);
+        }
+
+        preg_match_all('/⟦img:(\d+)⟧/u', (string) $passage->body, $used);
+
+        foreach ((array) ($passage->images ?? []) as $id) {
+            if (! in_array((string) $id, $used[1], true) && ($img = $loader((int) $id)) !== null) {
+                $doc->image($img['bytes'], $img['ext']);
+            }
+        }
     }
 
     /**
@@ -319,7 +363,7 @@ final class PackageDocument
         }
 
         // Gambar yang tidak dirujuk penanda pada teks ditempatkan di bawah soal.
-        preg_match_all('/⟦img:(\d+)⟧/u', $stem.' '.implode(' ', array_filter((array) $item->options, 'is_string')).' '.(string) $item->answer_key, $used);
+        preg_match_all('/⟦img:(\d+)⟧/u', $stem.' '.implode(' ', array_filter((array) $item->options, 'is_string')).' '.(string) $item->answer_key.' '.(string) ($item->passage?->body ?? ''), $used);
 
         foreach ((array) ($item->images ?? []) as $id) {
             if (! in_array((string) $id, $used[1], true) && ($img = $loader((int) $id)) !== null) {

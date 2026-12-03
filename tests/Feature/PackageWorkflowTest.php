@@ -532,4 +532,75 @@ class PackageWorkflowTest extends TestCase
         // Naskah CBT tidak boleh memuat objek Equation Word (rumus dijadikan gambar).
         $this->assertStringNotContainsString('<m:oMath', $xml);
     }
+
+    public function test_teacher_shares_a_passage_across_consecutive_items(): void
+    {
+        $package = $this->package(4);
+        [$one, $two, $three, $four] = $package->items()->orderBy('number')->get()->all();
+
+        // Nomor 1 membuat bacaan; nomor 2 dan 3 ikut memakainya.
+        $this->actingAs($this->teacher)->put("/teacher/items/{$one->id}", $this->content($one) + ['passage_body' => 'Teks bacaan bersama.'])->assertRedirect();
+        $this->actingAs($this->teacher)->put("/teacher/items/{$two->id}", $this->content($two) + ['passage_action' => 'join_previous'])->assertRedirect();
+        $this->actingAs($this->teacher)->put("/teacher/items/{$three->id}", $this->content($three) + ['passage_action' => 'join_previous'])->assertRedirect();
+
+        $passageId = $one->refresh()->passage_id;
+        $this->assertNotNull($passageId);
+        $this->assertSame([$passageId, $passageId], [$two->refresh()->passage_id, $three->refresh()->passage_id]);
+        $this->assertNull($four->refresh()->passage_id);
+        $this->assertSame('1–3', \App\Models\QuestionPassage::rangeLabel($package->items()->where('passage_id', $passageId)->pluck('number')->all()));
+
+        // Mengubah bacaan di salah satu nomor berlaku untuk semuanya.
+        $this->actingAs($this->teacher)->put("/teacher/items/{$two->id}", $this->content($two) + ['passage_body' => 'Bacaan direvisi.'])->assertRedirect();
+        $this->assertSame('Bacaan direvisi.', \App\Models\QuestionPassage::query()->findOrFail($passageId)->body);
+
+        // Hanya soal pertama/terakhir yang boleh dilepas; nomor tengah ditolak.
+        $this->actingAs($this->teacher)->put("/teacher/items/{$two->id}", $this->content($two) + ['passage_action' => 'detach']);
+        $this->assertSame($passageId, $two->refresh()->passage_id);
+        $this->actingAs($this->teacher)->put("/teacher/items/{$three->id}", $this->content($three) + ['passage_action' => 'detach'])->assertRedirect();
+        $this->assertNull($three->refresh()->passage_id);
+
+        // Bacaan yang tidak dipakai butir mana pun dihapus.
+        \App\Models\QuestionItem::query()->whereKey([$one->id, $two->id])->update(['passage_id' => null]);
+        \App\Models\QuestionPassage::pruneOrphans($package->id);
+        $this->assertSame(0, \App\Models\QuestionPassage::query()->count());
+    }
+
+    public function test_cbt_document_repeats_the_passage_on_every_item_and_final_prints_it_once(): void
+    {
+        $package = $this->package(3);
+        $passage = \App\Models\QuestionPassage::query()->create(['package_id' => $package->id, 'body' => 'Bacaan khusus uji.']);
+        $package->items()->update(['passage_id' => $passage->id]);
+        $package->update(['status' => PackageStatus::Fix]);
+
+        $path = tempnam(sys_get_temp_dir(), 'cb').'.docx';
+        app(\App\Services\Export\CbtDocument::class)->build($package->refresh(), $path);
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $this->assertSame(3, substr_count((string) $zip->getFromName('word/document.xml'), 'Bacaan khusus uji.'));
+        $zip->close();
+
+        $final = tempnam(sys_get_temp_dir(), 'fn').'.docx';
+        app(\App\Services\Export\PackageDocument::class)->build($package, $final, true);
+        $zip->open($final);
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $this->assertSame(1, substr_count($xml, 'Bacaan khusus uji.'));
+        $this->assertStringContainsString('Bacaan untuk nomor 1–3', $xml);
+        $zip->close();
+
+        @unlink($path);
+        @unlink($final);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function content(QuestionItem $item): array
+    {
+        return [
+            'type' => $item->type->value,
+            'stem' => $item->stem !== '' ? $item->stem : 'Soal',
+            'options' => (array) $item->options,
+            'answer_key' => $item->answer_key !== '' ? $item->answer_key : 'A',
+        ];
+    }
 }

@@ -87,7 +87,20 @@ export interface RevisionEntry {
     uploader: string;
 }
 
+export interface ItemPassage {
+    id: number;
+    body: string;
+    /** Rentang nomor pengguna bacaan, mis. "1–3". */
+    range: string;
+    numbers: number[];
+    image_map: Record<string, string>;
+}
+
 export interface ItemDetail {
+    /** Bacaan yang dipakai bersama beberapa nomor (mapel bahasa); null bila soal berdiri sendiri. */
+    passage: ItemPassage | null;
+    /** Rentang bacaan soal sebelumnya, bila soal ini belum punya bacaan dan bisa ikut memakainya. */
+    passage_prev: string | null;
     id: number;
     number: number;
     status: string;
