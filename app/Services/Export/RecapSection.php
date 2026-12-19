@@ -87,10 +87,7 @@ final class RecapSection
 
         $doc->grid([3.5, 6, 6, ...array_fill(0, 10, 3.6), 6.5, 38.5, 3.5], $table, 1);
 
-        // Keterangan.
-        $doc->paragraph('Keterangan', ['bold' => true, 'size' => 9, 'after' => 20]);
-        $doc->paragraph('Kolom daftar periksa: biru (✓) = terpenuhi; merah (✗) = tidak terpenuhi; abu (–) = belum ditelaah. Kemiripan tertinggi = persentase kemiripan terbesar dengan arsip, paket Fix semester lama, atau paket lain pada periode yang sama (merah muda ≥ 70%, kuning ≥ 50%).', ['size' => 8, 'after' => 20]);
-
+        // Keterangan dan tanda tangan menjadi baris penutup tabel agar tidak pernah berdiri sendiri di halaman baru.
         $n = 0;
         $parts = [];
 
@@ -98,11 +95,14 @@ final class RecapSection
             $parts[] = (++$n).'. '.$short.' = '.ReviewChecklist::ITEMS[$key];
         }
 
-        $doc->paragraph(implode('; ', $parts).'.', ['size' => 8, 'after' => 160]);
-
-        // Tanda tangan.
-        $doc->paragraph('Dicetak: '.RecapRows::stamp(now()), ['size' => 9, 'align' => 'right', 'after' => 0]);
-        $doc->paragraph('Validator,', ['size' => 10, 'align' => 'right', 'after' => 600]);
-        $doc->paragraph($data['validator'] !== '' ? $data['validator'] : '(................................)', ['size' => 10, 'bold' => true, 'align' => 'right', 'after' => 0]);
+        $doc->tableFooter([
+            ['text' => '', 'size' => 4, 'after' => 60, 'align' => 'left'],
+            ['text' => 'Keterangan', 'bold' => true, 'size' => 9, 'after' => 20, 'align' => 'left'],
+            ['text' => 'Kolom daftar periksa: biru (✓) = terpenuhi; merah (✗) = tidak terpenuhi; abu (–) = belum ditelaah. Kemiripan tertinggi = persentase kemiripan terbesar dengan arsip, paket Fix semester lama, atau paket lain pada periode yang sama (merah muda ≥ 70%, kuning ≥ 50%).', 'size' => 8, 'after' => 20, 'align' => 'left'],
+            ['text' => implode('; ', $parts).'.', 'size' => 8, 'after' => 160, 'align' => 'left'],
+            ['text' => 'Dicetak: '.RecapRows::stamp(now()), 'size' => 9],
+            ['text' => 'Validator,', 'size' => 10, 'after' => 600],
+            ['text' => $data['validator'] !== '' ? $data['validator'] : '(................................)', 'size' => 10, 'bold' => true],
+        ]);
     }
 }

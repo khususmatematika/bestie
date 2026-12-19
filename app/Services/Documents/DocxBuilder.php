@@ -168,6 +168,64 @@ final class DocxBuilder
     }
 
     /**
+     * Tambahkan baris penutup tanpa garis di dalam tabel terakhir (mis. tanda tangan) sehingga tidak pernah
+     * terpisah dari isi tabel; baris ini tidak terbelah dan dua baris data terakhir ikut ditahan.
+     *
+     * @param  list<array{text: string, size?: int, bold?: bool, after?: int}>  $lines  paragraf rata kanan
+     */
+    public function tableFooter(array $lines): self
+    {
+        $this->keepTableTailWithNext(1);
+        $pos = strrpos($this->body, '</w:tbl>');
+        $start = strrpos($this->body, '<w:tbl>');
+        if ($pos === false || $start === false) {
+            return $this;
+        }
+
+        $cols = max(1, substr_count(substr($this->body, $start, $pos - $start), '<w:gridCol '));
+        $none = implode('', array_map(static fn (string $b): string => "<w:{$b} w:val=\"nil\"/>", ['top', 'left', 'bottom', 'right']));
+        $paras = '';
+        $last = count($lines) - 1;
+        foreach ($lines as $i => $l) {
+            $o = ['align' => 'right', 'after' => $l['after'] ?? 0, 'keepNext' => $i < $last] + $l;
+            $paras .= '<w:p>'.$this->paragraphProps($o).$this->run(['text' => $l['text']] + array_intersect_key($l, ['bold' => 1, 'size' => 1])).'</w:p>';
+        }
+
+        $row = '<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="'.$this->contentWidth().'" w:type="dxa"/><w:gridSpan w:val="'.$cols.'"/><w:tcBorders>'.$none.'</w:tcBorders></w:tcPr>'.$paras.'</w:tc></w:tr>';
+        $this->body = substr($this->body, 0, $pos).$row.substr($this->body, $pos);
+
+        return $this;
+    }
+
+    /**
+     * Tahan $rows baris terakhir tabel terakhir agar menempel dengan paragraf sesudahnya (mis. tanda tangan).
+     */
+    public function keepTableTailWithNext(int $rows = 2): self
+    {
+        $pos = strrpos($this->body, '<w:tbl>');
+        if ($pos === false) {
+            return $this;
+        }
+
+        $head = substr($this->body, 0, $pos);
+        $tbl = substr($this->body, $pos);
+        $parts = preg_split('/(?=<w:tr[ >])/', $tbl) ?: [$tbl];
+        $start = max(1, count($parts) - $rows);
+
+        for ($i = $start; $i < count($parts); $i++) {
+            $parts[$i] = (string) preg_replace_callback(
+                '#<w:p>(<w:pPr>)?#',
+                static fn (array $m): string => isset($m[1]) ? '<w:p><w:pPr><w:keepNext/><w:keepLines/>' : '<w:p><w:pPr><w:keepNext/><w:keepLines/></w:pPr>',
+                $parts[$i],
+            );
+        }
+
+        $this->body = $head.implode('', $parts);
+
+        return $this;
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $runs
      * @param  array{align?: string, indent?: float, after?: int}  $options
      */
@@ -554,7 +612,8 @@ final class DocxBuilder
         $spacing = isset($o['after']) ? '<w:spacing w:after="'.(int) $o['after'].'"/>' : '';
 
         $num = isset($o['numId']) ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="'.(int) $o['numId'].'"/></w:numPr>' : '';
-        $props = $num.$spacing.$indent.$jc;
+        $keep = ! empty($o['keepNext']) ? '<w:keepNext/><w:keepLines/>' : '';
+        $props = $keep.$num.$spacing.$indent.$jc;
 
         return $props === '' ? '' : '<w:pPr>'.$props.'</w:pPr>';
     }

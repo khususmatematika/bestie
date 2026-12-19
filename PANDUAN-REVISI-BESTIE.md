@@ -462,3 +462,9 @@ Penyebab (dibuktikan dengan render komponen asli di Chromium lebar 390 px): teks
 - **Naskah final / soal tervalidasi**: bacaan dicetak sekali ("Bacaan untuk nomor 1–3"). **Naskah CBT**: bacaan disertakan pada tiap nomor (di atas "Pertanyaan:") untuk web ujian.
 - `PackageDocument::LAYOUT_VERSION` naik ke 7 agar naskah final lama dibuat ulang.
 - Catatan: pengecekan kemiripan hanya membandingkan teks soal (bacaan bersama tidak ikut), sehingga soal sebebas bacaan tidak dianggap mirip karena bacaannya sama; bacaan juga tidak masuk arsip.
+
+## Tanda tangan menempel dengan isi (naskah final)
+
+- Tanda tangan "Validator" (rekap validasi) dan "Penyusun soal" (kisi-kisi) kini menjadi baris penutup tanpa garis di dalam tabelnya sendiri (`DocxBuilder::tableFooter`). Baris ini tidak bisa terbelah dan dua baris data terakhir ikut ditahan, sehingga tanda tangan tidak pernah berdiri sendiri di halaman baru; minimal satu baris isi ikut terbawa.
+- Keterangan rekap juga ikut di dalam baris penutup tersebut.
+- `PackageDocument::LAYOUT_VERSION` dinaikkan ke 8, jadi naskah final lama otomatis dibuat ulang saat diunduh.

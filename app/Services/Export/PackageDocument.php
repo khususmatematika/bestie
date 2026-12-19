@@ -24,7 +24,7 @@ use App\Support\Settings;
 final class PackageDocument
 {
     /** Naikkan bila tata letak dokumen berubah agar naskah final lama dibuat ulang. */
-    public const LAYOUT_VERSION = 7;
+    public const LAYOUT_VERSION = 8;
 
     /** Sidik format dokumen saat ini: format Admin, nama sekolah, logo kop, dan versi tata letak. */
     public static function fingerprint(): string
@@ -140,13 +140,18 @@ final class PackageDocument
             );
 
             // Tanda tangan penulis soal.
-            $doc->paragraph('', ['after' => 120]);
-            $doc->paragraph('Penyusun soal,', ['size' => 10, 'align' => 'right', 'after' => 700]);
-            $doc->paragraph($package->teacher->name, ['size' => 10, 'bold' => true, 'align' => 'right', 'after' => 0]);
+            // Tanda tangan ditaruh sebagai baris penutup tabel agar selalu menempel dengan isinya.
+            $sign = [
+                ['text' => '', 'after' => 120, 'size' => 6],
+                ['text' => 'Penyusun soal,', 'size' => 10, 'after' => 700],
+                ['text' => $package->teacher->name, 'size' => 10, 'bold' => true],
+            ];
 
             if ($package->teacher->nip) {
-                $doc->paragraph('NIP. '.$package->teacher->nip, ['size' => 9, 'align' => 'right', 'after' => 0]);
+                $sign[] = ['text' => 'NIP. '.$package->teacher->nip, 'size' => 9];
             }
+
+            $doc->tableFooter($sign);
         }
 
         if ($leadLandscape) {
